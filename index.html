@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sweat it out</title>
+<meta name="description" content="15 minut kalisteniki z trenerem 3D: 78 ćwiczeń, zmiana co 30 sekund, kalendarz, dieta i postępy.">
+<meta name="theme-color" content="#1d3557">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-s="train">
+<nav id="nav"></nav>
+<main id="stage"><canvas id="cv"></canvas><div id="hud"></div></main>
+<section id="panel" tabindex="-1"></section>
+<div id="lock" hidden></div>
+<dialog id="dlg"></dialog>
+<div id="print"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
