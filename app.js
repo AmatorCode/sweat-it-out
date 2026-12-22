@@ -11,7 +11,7 @@ const $ = s => document.querySelector(s), B = document.body, N = window.KalNativ
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), num = (n, o) => new Intl.NumberFormat(locale, o).format(n);
 const I = { train: '<path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/>', cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', diet: '<path d="M12 8c-3-3-8-1-8 4 0 5 4 9 6 9 1 0 1-.5 2-.5s1 .5 2 .5c2 0 6-4 6-9 0-5-5-7-8-4zM12 8c0-3 1-4 3-5"/>', prog: '<path d="M4 20V11M10 20V4M16 20v-7M21 20H3"/>', set: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', swap: '<path d="M4 8h14l-3-3M20 16H6l3 3"/>', plans: '<path d="M3 8l9-5 9 5-9 5zM3 8v8l9 5 9-5V8M12 13v8"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>', lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', pause: '<path d="M9 5v14M15 5v14"/>', play: '<path d="M7 4l13 8-13 8z"/>', next: '<path d="M5 5l9 7-9 7zM19 5v14"/>', prev: '<path d="M19 5l-9 7 9 7zM5 5v14"/>', stop: '<rect x="6" y="6" width="12" height="12" rx="1"/>', left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>', glass: '<path d="M6 4h12l-1.5 16h-9z"/>' };
 const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
-const DEF = { v: 1, set: { lang: 'auto', theme: 'auto', q: 'auto', sex: 'm', sound: true, voice: true, level: 1, focus: 'full', kit: 'body', gear: {}, limit: 2000, wgoal: 3, body: {} }, days: {}, rec: {}, wish: 0, endSeen: 0, lic: { id: '', seen: 0 }, acc: { email: '', token: '', license: '', admin: false, keep: false, until: 0 } };
+const DEF = { v: 1, set: { lang: 'auto', theme: 'auto', q: 'auto', sex: 'm', sound: true, voice: true, level: 1, focus: 'full', kit: 'body', gear: {}, limit: 2000, wgoal: 3, body: {} }, days: {}, rec: {}, wish: 0, endSeen: 0, lic: { id: '', seen: 0 }, acc: { email: '', token: '', license: '', keep: false, until: 0 } };
 let plan0 = null; // sprawdzona licencja: {st, exp, iat}
 let S, stage, plan, sel, view, range = 7, scr = 'train', P = null, web = null, installEv = null;
 
@@ -29,7 +29,7 @@ const days = () => full() ? S.days : Object.fromEntries(Object.entries(S.days).f
 const usable = id => full() || FREE.includes(id);
 async function paywall() { if (await ask({ title: t('ilim'), text: t('ilimn'), ok: t('ipay'), no: t('close') })) location.hash = 'plans' }
 const EM = { login: 'elogin', code: 'ecode', limit: 'elimit', email: 'eemail', mail: 'emailx', auth: 'eauth', captcha: 'ecap', nocaptcha: 'ecap' }, emsg = e => t(EM[e.message] || 'enet');
-async function setAcc(r) { const l = await verify(r.license, S.lic.id); if (!l) throw Error('net'); const was = full(); plan0 = l; Object.assign(S.acc, { email: r.email, license: r.license, admin: !!r.admin }, r.token ? { token: r.token, until: r.until, keep: !!r.keep } : {}); S.lic.seen = Math.max(S.lic.seen, Math.min(l.iat, Date.now() + DAY)); await save(true, !r.token); return was !== full() }
+async function setAcc(r) { const l = await verify(r.license, S.lic.id); if (!l) throw Error('net'); const was = full(); plan0 = l; Object.assign(S.acc, { email: r.email, license: r.license }, r.token ? { token: r.token, until: r.until, keep: !!r.keep } : {}); S.lic.seen = Math.max(S.lic.seen, Math.min(l.iat, Date.now() + DAY)); await save(true, !r.token); return was !== full() }
 // życzenia noworoczne z promocją: raz w roku, 25–31 grudnia, nigdy w trakcie treningu
 async function wishes() { const y = promo(Date.now()); if (!enforced || !y || !S?.acc.token || S.wish >= y || P || fm || $('#dlg').open || !$('#lock').hidden) return; S.wish = y; save(true, true); if (await ask({ title: `${t('ny')} ${y}!`, text: `${t('nyw')} ${t('nys')}`, ok: t('ipay'), no: t('close') })) location.hash = 'plans' }
 // koniec opłaconego lub próbnego okresu: dane zostają w sejfie, a widok przechodzi w wersję podstawową (także offline i bez restartu)
@@ -75,7 +75,7 @@ function fix(o) { // uzupełnia i sprawdza wczytane dane
     for (const s of d.ses || []) q.ses.push({ t: n(s.t, 0, 9e15, 0), s: n(s.s, 0, 86400, 0), k: n(s.k, 0, 9999, 0), l: n(s.l, 1, 3, 1) });
     for (const f of d.food || []) q.food.push({ n: String(f.n).slice(0, 80), k: n(f.k, 0, 9999, 0) });
   }
-  r.wish = n(o.wish, 0, 9999, 0); r.endSeen = n(o.endSeen, 0, 1, 0); const L = o.lic || {}; r.lic = { id: /^[0-9a-f]{16}$/.test(L.id) ? L.id : '', seen: n(L.seen, 0, 9e15, 0) }; const A = o.acc || {}; r.acc = { email: String(A.email || '').slice(0, 200), token: /^[0-9a-f]{64}$/.test(A.token) ? A.token : '', license: String(A.license || '').slice(0, 900), admin: !!A.admin, keep: !!A.keep, until: n(A.until, 0, 9e15, 0) };
+  r.wish = n(o.wish, 0, 9999, 0); r.endSeen = n(o.endSeen, 0, 1, 0); const L = o.lic || {}; r.lic = { id: /^[0-9a-f]{16}$/.test(L.id) ? L.id : '', seen: n(L.seen, 0, 9e15, 0) }; const A = o.acc || {}; r.acc = { email: String(A.email || '').slice(0, 200), token: /^[0-9a-f]{64}$/.test(A.token) ? A.token : '', license: String(A.license || '').slice(0, 900), keep: !!A.keep, until: n(A.until, 0, 9e15, 0) };
   for (const e of ['pushup', 'pullup', 'squat', 'plank', 'hang']) if (o.rec?.[e]) r.rec[e] = n(o.rec[e], 0, 99999, 0); return r;
 }
 
@@ -182,7 +182,7 @@ const scrs = {
     return `<div class="two col"><div class="col"><div><h1>${t('app')}</h1><p class="mute">${t('ver')} ${VERSION} · Amator Code</p></div>${reg || N ? `<button data-a="upd" style="justify-self:start">${t('updc')}</button>` : ''}<p>${t('iabout')}</p>
     ${enforced ? `<div><h2>${t('istat')}</h2><p style="margin:.4rem 0"><b>${verText()}</b></p><p class="mute">${t('ilimn')}</p></div>` : ''}
 </div>
-    <div class="col">${enforced ? `<div class="col" style="gap:.6rem"><h2>${t('acc')}</h2><p style="overflow-wrap:anywhere">${esc(S.acc.email)}</p><p class="mute">${t('serial')}: <b style="user-select:all">${serial(L.id)}</b></p>${S.acc.admin ? `<a class="btn sec" href="${esc(SERVER)}/admin/" target="_blank" rel="noopener noreferrer">${t('admin')}</a>` : ''}<div class="row"><button data-a="chpw">${t('chpw')}</button><button data-a="logout">${t('logout')}</button><button data-a="delacc" style="color:var(--track)">${t('delacc')}</button></div></div>` : ''}
+    <div class="col">${enforced ? `<div class="col" style="gap:.6rem"><h2>${t('acc')}</h2><p style="overflow-wrap:anywhere">${esc(S.acc.email)}</p><p class="mute">${t('serial')}: <b style="user-select:all">${serial(L.id)}</b></p><div class="row"><button data-a="chpw">${t('chpw')}</button><button data-a="logout">${t('logout')}</button><button data-a="delacc" style="color:var(--track)">${t('delacc')}</button></div></div>` : ''}
     <div><h2>${t('sec1')}</h2><p>${t('secn')}</p>${enforced ? `<p>${t('secs')}</p>` : ''}</div><p>${t('health')}</p><p class="mute small">${t('lic')}</p></div></div>`;
   }
 };

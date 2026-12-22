@@ -1,6 +1,6 @@
 // Tryb offline. Wersja musi rosnąć przy każdej zmianie plików w app/.
-const C = 'kalistenika-1.5.2';
-const INFO = {"v": "1.5.2", "pl": "Nowa nazwa: Sweat it out. Zakładka Pakiety z PayPal i zapamiętanie logowania na 30 dni.", "en": "New name: Sweat it out. Plans tab with PayPal checkout and 30-day sign-in."}; // to samo co w version.json, pokazywane w oknie aktualizacji
+const C = 'kalistenika-1.5.3';
+const INFO = {"v": "1.5.3", "pl": "Drobne poprawki w zakładce Informacje.", "en": "Small fixes on the About tab."}; // to samo co w version.json, pokazywane w oknie aktualizacji
 const F = ['./', 'index.html', 'style.css', 'app.js', 'config.js', 'prices.js', 'guard.js', 'license.js', 'data.js', 'ex-i18n.js', 'i18n.js', 'crypto.js', 'stage.js', 'poses.js', 'model.js', 'vendor/three.module.min.js', 'vendor/three.core.min.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', ...['', '-condensed'].flatMap(c => ['latin', 'latin-ext', 'cyrillic'].map(s => `fonts/sofia-sans${c}-${s}-wght-normal.woff2`))];
 // Nowa wersja pobiera się w tle do osobnej pamięci, ale działa dopiero po potwierdzeniu przez użytkownika ('GO').
 const CFG = 'kalistenika-cfg', cur = async () => (await (await caches.open(CFG)).match('v'))?.text();
