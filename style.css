@@ -38,7 +38,7 @@ svg.i{width:1.45rem;height:1.45rem;fill:none;stroke:currentColor;stroke-width:2;
 #hud button{pointer-events:auto}
 #panel{grid-area:1/1;overflow-y:auto;overscroll-behavior:contain;padding:1rem;outline:0;padding-top:calc(1rem + env(safe-area-inset-top))}
 [data-s=train] #panel{margin-top:46dvh;margin-top:calc((100dvh - 4.2rem)*.46);padding-top:1rem}
-body:not([data-s=train]) #stage{visibility:hidden}
+body:not([data-s=train]):not([data-play]) #stage{visibility:hidden}
 .name{font-size:2rem;text-shadow:0 1px 10px #7a1c0c99}
 .row{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}.sp{justify-content:space-between}
 .col{display:grid;gap:1.1rem;align-content:start}
@@ -53,6 +53,7 @@ ol.plan time{font-family:SofiaC;font-variant-numeric:tabular-nums;color:var(--tr
 .ic{width:44px;padding:0;display:inline-grid;place-items:center;background:none;flex:none}
 /* odtwarzacz */
 [data-play] #nav,[data-play] #panel{visibility:hidden}[data-play] #stage{height:auto;z-index:4;grid-area:1/1/-1/-1}[data-play] #hud{justify-content:space-between;padding-bottom:calc(1rem + env(safe-area-inset-bottom))}
+.back{display:inline-flex;align-items:center;gap:.4rem;margin-top:.7rem;background:#0f1f33b8;color:#fff}.back svg.i{width:1.3rem;height:1.3rem}
 .bars{display:flex;gap:.16rem}.bars i{flex:1;height:.42rem;border-radius:1rem;background:#ffffff4d;overflow:hidden}.bars i b{display:block;height:100%;background:var(--sun);width:0}
 .top{display:flex;justify-content:space-between;align-items:center;margin-top:.5rem;font-weight:700;text-shadow:0 1px 6px #14233a99;font-variant-numeric:tabular-nums}
 .now{background:#14233ae8;border-radius:1.3rem;padding:1rem;display:grid;gap:.6rem;pointer-events:auto}
