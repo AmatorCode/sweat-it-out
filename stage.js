@@ -158,6 +158,7 @@ class Figure {
 const ONE = new V(1, 1, 1);
 
 // ---------- scena ----------
+const TEMPO = 2; // tempo ruchu postaci; czas ćwiczenia (30 s) się nie zmienia
 export class Stage {
   constructor(canvas) {
     this.c = canvas; this.uni = { uA: { value: new T.Vector4() }, uB: { value: new T.Vector4() }, uP: { value: 0 }, uG: { value: new T.Color('#b8001a') } };
@@ -276,12 +277,12 @@ export class Stage {
   view() { const w = this.w || 1, h = this.h || 1; this.cam.setViewOffset(w, h, -w * this.lf / 2, h * this.lo / 2, w, h) }
   setQuality(q) { this.quality = q; this.scale = 1; this.size() }
   tick(t) {
-    const raw = Math.max(0, t - this.last), dt = Math.min(.05, raw / 1000); this.last = t;
+    const raw = Math.max(0, t - this.last), dt = Math.min(.15, raw / 1000); this.last = t; // do 0,15 s, żeby na wolnym telefonie ruch nie zwalniał
     if (this.quality === 'auto' && raw < 200) { this.ft += (raw - this.ft) * .05; this.fc = (this.fc || 0) + 1; if (this.fc > 90) { const s = this.scale; if (this.ft > 27) this.scale = Math.max(.45, s * .82); else if (this.ft < 14 && s < 1 && !this.dropped) this.scale = Math.min(1, s * 1.12); if (this.scale < s) this.dropped = true; if (s !== this.scale) this.size(); this.fc = 0 } }
     this.step(dt); this.render();
   }
   step(dt) {
-    this.time += dt * this.speed; let q = sample(this.A, this.time, this.half);
+    this.time += dt * this.speed * TEMPO; let q = sample(this.A, this.time, this.half);
     if (this.prev) { const u = (this.prev.t += dt) / .7; if (u >= 1) this.prev = null; else q = lerpPose(this.prev.q, q, u * u * (3 - 2 * u)) }
     this.cur = q; this.fig.pose(q); this.hold(); this.uni.uP.value = .05 + .05 * Math.sin(performance.now() / 380);
     this.fit(); const k = 1 - Math.exp(-dt * 5); this.az += (this.taz - this.az) * k; this.el += (this.tel - this.el) * k; this.dist += (this.td - this.dist) * k; this.ctr.lerp(this.tc, k);
