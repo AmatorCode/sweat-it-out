@@ -11,7 +11,7 @@ const $ = s => document.querySelector(s), B = document.body, N = window.KalNativ
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), num = (n, o) => new Intl.NumberFormat(locale, o).format(n);
 const I = { train: '<path d="M6 7v10M3 9v6M18 7v10M21 9v6M6 12h12"/>', cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', diet: '<path d="M12 8c-3-3-8-1-8 4 0 5 4 9 6 9 1 0 1-.5 2-.5s1 .5 2 .5c2 0 6-4 6-9 0-5-5-7-8-4zM12 8c0-3 1-4 3-5"/>', prog: '<path d="M4 20V11M10 20V4M16 20v-7M21 20H3"/>', set: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', swap: '<path d="M4 8h14l-3-3M20 16H6l3 3"/>', plans: '<path d="M3 8l9-5 9 5-9 5zM3 8v8l9 5 9-5V8M12 13v8"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>', lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', pause: '<path d="M9 5v14M15 5v14"/>', play: '<path d="M7 4l13 8-13 8z"/>', next: '<path d="M5 5l9 7-9 7zM19 5v14"/>', prev: '<path d="M19 5l-9 7 9 7zM5 5v14"/>', stop: '<rect x="6" y="6" width="12" height="12" rx="1"/>', left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>', glass: '<path d="M6 4h12l-1.5 16h-9z"/>' };
 const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
-const DEF = { v: 1, set: { lang: 'auto', theme: 'auto', q: 'auto', sex: 'm', sound: true, voice: true, level: 1, focus: 'full', kit: 'body', gear: {}, limit: 2000, wgoal: 3, body: {} }, days: {}, rec: {}, wish: 0, endSeen: 0, lic: { id: '', seen: 0 }, acc: { email: '', token: '', license: '', keep: false, until: 0 } };
+const DEF = { v: 1, set: { lang: 'auto', theme: 'auto', q: 'auto', sex: 'm', sound: true, voice: true, level: 1, focus: 'full', kit: 'body', gear: {}, limit: 2000, wgoal: 3, body: {} }, days: {}, rec: {}, wish: 0, endSeen: 0, lic: { id: '', seen: 0 }, acc: { email: '', token: '', license: '', keep: false, until: 0 }, pend: null };
 let plan0 = null; // sprawdzona licencja: {st, exp, iat}
 let S, stage, plan, sel, view, range = 7, scr = 'train', P = null, web = null, installEv = null;
 
@@ -22,13 +22,14 @@ const first = () => { try { const l = new Intl.Locale(locale); return ((l.getWee
 const day = k => S.days[k] ||= { note: '', ex: {}, ses: [], food: [], water: 0 };
 // ---------- wersja próbna i podstawowa ----------
 const nowT = () => Math.max(Date.now(), S.lic.seen - DAY); // cofnięcie zegara nie przedłuża okresu
+const paid = () => !enforced || full() && ['paid', 'full'].includes(plan0?.st); // wykupiona, nie próbna
 const full = () => !enforced || !!plan0 && plan0.exp > nowT() && nowT() - plan0.iat < OFFLINE;
 const lastDay = () => Object.keys(S.days).filter(k => k <= today() && active(S.days[k])).sort().at(-1);
 const vis = k => full() || k === today() || k === lastDay();
 const days = () => full() ? S.days : Object.fromEntries(Object.entries(S.days).filter(([k]) => k === lastDay()));
 const usable = id => full() || FREE.includes(id);
 async function paywall() { if (await ask({ title: t('ilim'), text: t('ilimn'), ok: t('ipay'), no: t('close') })) location.hash = 'plans' }
-const EM = { login: 'elogin', code: 'ecode', limit: 'elimit', email: 'eemail', mail: 'emailx', auth: 'eauth', captcha: 'ecap', nocaptcha: 'ecap' }, emsg = e => t(EM[e.message] || 'enet');
+const EM = { pw2: 'epw2', login: 'elogin', code: 'ecode', limit: 'elimit', email: 'eemail', mail: 'emailx', auth: 'eauth', captcha: 'ecap', nocaptcha: 'ecap' }, emsg = e => t(EM[e.message] || 'enet');
 async function setAcc(r) { const l = await verify(r.license, S.lic.id); if (!l) throw Error('net'); const was = full(); plan0 = l; Object.assign(S.acc, { email: r.email, license: r.license }, r.token ? { token: r.token, until: r.until, keep: !!r.keep } : {}); S.lic.seen = Math.max(S.lic.seen, Math.min(l.iat, Date.now() + DAY)); await save(true, !r.token); return was !== full() }
 // życzenia noworoczne z promocją: raz w roku, 25–31 grudnia, nigdy w trakcie treningu
 async function wishes() { const y = promo(Date.now()); if (!enforced || !y || !S?.acc.token || S.wish >= y || P || fm || $('#dlg').open || !$('#lock').hidden) return; S.wish = y; save(true, true); if (await ask({ title: `${t('ny')} ${y}!`, text: `${t('nyw')} ${t('nys')}`, ok: t('ipay'), no: t('close') })) location.hash = 'plans' }
@@ -44,19 +45,22 @@ let syncing = 0; async function sync() { // pobiera stan konta: start, powrót d
 }
 setInterval(sync, 36e5); addEventListener('online', sync); document.addEventListener('visibilitychange', () => { if (!document.hidden) sync() });
 // ---------- logowanie: hasło + kod z e-maila ----------
+const pend = () => S?.pend && S.pend.exp > Date.now();
 function gate(mode = 'login', msg = '', em = '') {
   const L = $('#lock'), i = (n, type, label, x = '') => `<label>${label}<input name="${n}" type="${type}" required ${x}></label>`; L.hidden = false; if (stage) stage.on = false; if ($('#dlg').open) $('#dlg').close();
-  L.innerHTML = `<h1>${t({ login: 'login', reg: 'reg', reset: 'forgot' }[mode])}</h1>${mode === 'reg' ? `<p>${t('regn')}</p>` : ''}<form>${i('email', 'email', t('email'), `autocomplete="username" value="${esc(em)}"`)}${mode === 'reset' ? '' : i('p', 'password', mode === 'reg' ? t('pinph') : t('pinph').split(' (')[0], `autocomplete="${mode === 'reg' ? 'new-password' : 'current-password'}"`)}${mode === 'reg' ? `<p class="small">${t('strong')}</p>` : ''}<div id="cap"></div><p id="lm" role="alert">${esc(msg)}</p><button class="pri">${t(mode === 'reset' ? 'sendc' : mode === 'reg' ? 'reg' : 'login')}</button></form>
-  ${mode === 'login' ? `<button class="ln" data-g="reset">${t('forgot')}</button>` : ''}<div class="alt"><p>${t(mode === 'login' ? 'noacc' : 'hasacc')}</p><button data-g="${mode === 'login' ? 'reg' : 'login'}">${t(mode === 'login' ? 'reg' : 'login')}</button></div>`;
+  L.innerHTML = `<h1>${t({ login: 'login', reg: 'reg', reset: 'forgot' }[mode])}</h1>${mode === 'reg' ? `<p>${t('regn')}</p>` : ''}<form>${i('email', 'email', t('email'), `autocomplete="username" value="${esc(em)}"`)}${mode === 'reset' ? '' : i('p', 'password', mode === 'reg' ? t('pinph') : t('pinph').split(' (')[0], `autocomplete="${mode === 'reg' ? 'new-password' : 'current-password'}"`)}${mode === 'reg' ? `${i('p2', 'password', t('pw2'), 'autocomplete="new-password"')}<p class="small">${t('strong')}</p>` : ''}<div id="cap"></div><p id="lm" role="alert">${esc(msg)}</p><button class="pri">${t(mode === 'reset' ? 'sendc' : mode === 'reg' ? 'reg' : 'login')}</button></form>
+  ${pend() && mode !== 'reset' ? `<button class="ln" data-pend>${t('vere')}</button>` : ''}${mode === 'login' ? `<button class="ln" data-g="reset">${t('forgot')}</button>` : ''}<div class="alt"><p>${t(mode === 'login' ? 'noacc' : 'hasacc')}</p><button data-g="${mode === 'login' ? 'reg' : 'login'}">${t(mode === 'login' ? 'reg' : 'login')}</button></div>`;
   L.querySelectorAll('[data-g]').forEach(b => b.onclick = () => gate(b.dataset.g, '', L.querySelector('[name=email]').value));
+  const Q = L.querySelector('[data-pend]'); if (Q) Q.onclick = () => code(S.pend.id, S.pend.email, 'reg');
   const cap = captcha($('#cap'), t('robot'), () => call('captcha', {}));
-  sub(async v => { if (mode === 'reg' && weak(v.p, v.email)) throw Error('pw'); const pass = mode === 'reset' ? undefined : await kdf(v.email, v.p), { id } = await call('start', { captcha: await cap.take(), pass, purpose: { login: 'login', reg: 'register', reset: 'reset' }[mode], email: v.email, lang }); code(id, v.email, mode) });
+  sub(async v => { if (mode === 'reg') { if (weak(v.p, v.email)) throw Error('pw'); if (v.p !== v.p2) throw Error('pw2') } const pass = mode === 'reset' ? undefined : await kdf(v.email, v.p), { id } = await call('start', { captcha: await cap.take(), pass, purpose: { login: 'login', reg: 'register', reset: 'reset' }[mode], email: v.email, lang }); if (mode === 'reg') { S.pend = { id, email: v.email, exp: Date.now() + DAY }; await save(true, true) } code(id, v.email, mode) });
 }
 function sub(run) { const f = $('#lock form'); f.querySelector('input').focus(); f.onsubmit = async e => { e.preventDefault(); const b = f.querySelector('.pri'), v = Object.fromEntries(new FormData(f)); b.disabled = true; $('#lm').textContent = ''; try { await run(v) } catch (x) { if ($('#lm')) $('#lm').textContent = x.message === 'pw' ? t('strong') : emsg(x) } b.disabled = false } }
 function code(id, email, mode) {
-  $('#lock').innerHTML = `<h1>${t('confirm')}</h1><p>${t('coden')}<br><b>${esc(email)}</b></p><form><label>${t('code6')}<input name="c" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>${mode === 'reset' ? `<label>${t('newpw')}<input name="p" type="password" autocomplete="new-password" required></label><p class="small">${t('strong')}</p>` : ''}<label class="cap"><input type="checkbox" name="keep" value="1"><span>${t('keep')}</span></label><p id="lm" role="alert"></p><button class="pri">${t('confirm')}</button></form><button class="ln">${t('gback')}</button>`;
-  $('#lock .ln').onclick = () => gate(mode, '', email);
-  sub(async v => { if (mode === 'reset' && weak(v.p, email)) throw Error('pw'); const keep = !!v.keep; await setAcc({ keep, ...await call('confirm', { id, code: v.c, serial: S.lic.id, remember: keep, ...(mode === 'reset' ? { pass: await kdf(email, v.p) } : {}) }) }); const L = $('#lock'); L.hidden = true; L.innerHTML = ''; replan(); sel = today(); draw() });
+  $('#lock').hidden = false; if (stage) stage.on = false;
+  $('#lock').innerHTML = `<h1>${t(mode === 'reg' ? 'vere' : 'confirm')}</h1>${mode === 'reg' ? `<p><b>${t('accok')}</b></p>` : ''}<p>${mode === 'reg' ? t('coden').replace(/10 \p{L}+/u, lang === 'uk' ? '24 год' : '24 h') : t('coden')}<br><b>${esc(email)}</b></p><form><label>${t('code6')}<input name="c" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>${mode === 'reset' ? `<label>${t('newpw')}<input name="p" type="password" autocomplete="new-password" required></label><label>${t('pw2')}<input name="p2" type="password" autocomplete="new-password" required></label><p class="small">${t('strong')}</p>` : ''}<label class="cap"><input type="checkbox" name="keep" value="1"><span>${t('keep')}</span></label><p id="lm" role="alert"></p><button class="pri">${t('confirm')}</button></form>${mode === 'reg' ? `<button class="ln" id="again">${t('again')}</button>` : ''}<button class="ln" id="gb">${t('gback')}</button>`;
+  $('#gb').onclick = () => gate(mode, '', email); const A = $('#again'); if (A) A.onclick = async () => { A.disabled = true; try { await call('resend', { id }); $('#lm').textContent = t('sent') } catch (e) { $('#lm').textContent = emsg(e) } A.disabled = false };
+  sub(async v => { if (mode === 'reset') { if (weak(v.p, email)) throw Error('pw'); if (v.p !== v.p2) throw Error('pw2') } const keep = !!v.keep; await setAcc({ keep, ...await call('confirm', { id, code: v.c, serial: S.lic.id, remember: keep, ...(mode === 'reset' ? { pass: await kdf(email, v.p) } : {}) }) }); S.pend = null; save(true, true); const L = $('#lock'); L.hidden = true; L.innerHTML = ''; replan(); sel = today(); draw(); intro() });
 }
 const peek = k => vis(k) && S.days[k] || { note: '', ex: {}, ses: [], food: [], water: 0 };
 const mins = d => Math.round(d.ses.reduce((a, s) => a + s.s, 0) / 60), active = d => d.ses.length > 0 || Object.values(d.ex).some(e => e.done);
@@ -76,6 +80,7 @@ function fix(o) { // uzupełnia i sprawdza wczytane dane
     for (const f of d.food || []) q.food.push({ n: String(f.n).slice(0, 80), k: n(f.k, 0, 9999, 0) });
   }
   r.wish = n(o.wish, 0, 9999, 0); r.endSeen = n(o.endSeen, 0, 1, 0); const L = o.lic || {}; r.lic = { id: /^[0-9a-f]{16}$/.test(L.id) ? L.id : '', seen: n(L.seen, 0, 9e15, 0) }; const A = o.acc || {}; r.acc = { email: String(A.email || '').slice(0, 200), token: /^[0-9a-f]{64}$/.test(A.token) ? A.token : '', license: String(A.license || '').slice(0, 900), keep: !!A.keep, until: n(A.until, 0, 9e15, 0) };
+  const Q = o.pend; if (Q && /^[0-9a-f]{32}$/.test(Q.id) && +Q.exp > Date.now()) r.pend = { id: Q.id, email: String(Q.email || '').slice(0, 200), exp: +Q.exp }; // konto czeka na kod z e-maila
   for (const e of ['pushup', 'pullup', 'squat', 'plank', 'hang']) if (o.rec?.[e]) r.rec[e] = n(o.rec[e], 0, 99999, 0); return r;
 }
 
@@ -243,21 +248,22 @@ function pause(v = !P.pause) { P.pause = v; if (stage) stage.speed = v ? 0 : 1; 
 async function finish(ok) {
   clearInterval(P.iv); if (!ok) log(); const q = P; P = null; delete B.dataset.play; N?.keepOn?.(false); try { wl?.release() } catch { } if (stage) { stage.speed = 1; stage.cover(.14, 0) } await save(true); if (ok) { fanfare(); say(t('done')) }
   sel = q.date; view = toD(sel); show('march'); draw(); if (q.sec >= 15) await tell(ok ? t('done') : t('saved'), `${clock(q.sec)} ${t('min')} · ${num(Math.round(q.kc))} ${t('kcal')}${ok ? `\n${t('saved')}` : ''}`);
-  if (q.sec >= 15 && enforced && !(full() && ['paid', 'full'].includes(plan0?.st))) film(); // wersja próbna i podstawowa
- 
+  if (q.sec >= 15 && !paid()) film(); // wersja próbna i podstawowa
 }
 // ---------- filmik 15 s: 5 ujęć po 3 s, rysowany na żywo w języku użytkownika ----------
-const FILM = ['pullup', 'dbpress', 'bbthrust', 'rope', 'handstand']; let fm = null;
-function film() {
-  if (P || fm) return; audio(); fm = { i: -1, t0: performance.now() }; B.dataset.play = 1; B.dataset.film = 1; if (stage) { stage.on = true; stage.uaz = -.35; stage.uel = 0; stage.zoom = 1.05 }
+const FILM = ['pullup', 'dbpress', 'bbthrust', 'rope', 'handstand']; let fm = null, shown = false;
+// po włączeniu aplikacji, raz na uruchomienie, tylko bez wykupionej pełnej wersji
+function intro() { if (shown) return; if (paid()) return shown = true; if (!S?.acc.token || P || fm || $('#dlg').open || !$('#lock').hidden) return; shown = true; film(true) }
+function film(start) {
+  if (P || fm) return; audio(); fm = { i: -1, start, t0: performance.now() }; B.dataset.play = 1; B.dataset.film = 1; if (stage) { stage.on = true; stage.uaz = -.35; stage.uel = 0; stage.zoom = 1.05 }
   fm.iv = setInterval(() => { const T = (performance.now() - fm.t0) / 1000, i = Math.min(FILM.length - 1, T / 3 | 0); if (i !== fm.i) shot(i); if (stage) stage.uaz = -.35 + T * .055; const b = document.querySelectorAll('.bars b'); b.forEach((e, j) => e.style.width = Math.max(0, Math.min(1, T / 3 - j)) * 100 + '%'); if (T >= 15) { clearInterval(fm.iv); $('#hud .now')?.classList.add('end') } }, 50);
 }
 function shot(i) {
   fm.i = i; const id = FILM[i], last = i === 4, low = num(price('d30', Date.now()) / 100, { style: 'currency', currency: CURRENCY, currencyDisplay: 'narrowSymbol' }); if (stage) { stage.setSex(i % 2 ? S.set.sex : S.set.sex === 'm' ? 'f' : 'm'); stage.show(id, true); stage.setMuscles(BY[id].mus) } // bez 3D zostają same napisy
-  for (let b = 0; b < 6; b++) { beep(b % 2 ? 196 : 98, .16, b * .5, .28); if (b % 2 === 0) beep([392, 494, 440, 523, 587][i] * (b === 4 ? 1.25 : 1), .4, b * .5 + .25, .12) }
-  $('#hud').innerHTML = `<div><div class="bars">${FILM.map((_, j) => `<i><b style="width:${j < i ? 100 : 0}%"></b></i>`).join('')}</div><button class="back" data-a="filmhome"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M11 5l-7 7 7 7"/></svg>${t('gback')}</button></div><div class="now film"><div class="name big">${i === 1 ? `${EX.length} ` : ''}${t('f' + (i + 1))}${last ? ` ${low}` : ''}</div>${last && promo(Date.now()) ? `<div class="d">${t('nys')}</div>` : ''}<div class="row"><button data-a="filmx">${t(last ? 'close' : 'skip')}</button><button class="pri" data-a="filmgo">${t('ipay')}</button></div></div>`; cover();
+  if (ac?.state === 'running') for (let b = 0; b < 6; b++) { beep(b % 2 ? 196 : 98, .16, b * .5, .28); if (b % 2 === 0) beep([392, 494, 440, 523, 587][i] * (b === 4 ? 1.25 : 1), .4, b * .5 + .25, .12) }
+  $('#hud').innerHTML = `<div><div class="bars">${FILM.map((_, j) => `<i><b style="width:${j < i ? 100 : 0}%"></b></i>`).join('')}</div><button class="back" data-a="filmhome"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4M11 5l-7 7 7 7"/></svg>${t('gback')}</button></div><div class="now film"><div class="name big">${i === 1 ? `${EX.length} ` : ''}${t(i || !fm.start ? 'f' + (i + 1) : 'f0')}${last ? ` ${low}` : ''}</div>${last && promo(Date.now()) ? `<div class="d">${t('nys')}</div>` : ''}<div class="row"><button data-a="filmx">${t(last ? 'close' : 'skip')}</button><button class="pri" data-a="filmgo">${t('ipay')}</button></div></div>`; cover();
 }
-function filmEnd(to) { if (!fm) return; clearInterval(fm.iv); fm = null; delete B.dataset.play; delete B.dataset.film; if (stage) { stage.uaz = 0; stage.zoom = 1; stage.setSex(S.set.sex); stage.cover(.14, 0); stage.show('squat', true); stage.setMuscles(BY.squat.mus) } if (to && scr !== to) { scr = to; location.hash = to } draw(); hud() }
+function filmEnd(to) { if (!fm) return; clearInterval(fm.iv); fm = null; delete B.dataset.play; delete B.dataset.film; if (stage) { stage.uaz = 0; stage.zoom = 1; stage.setSex(S.set.sex); stage.cover(.14, 0); stage.show('squat', true); stage.setMuscles(BY.squat.mus) } if (to && scr !== to) { scr = to; location.hash = to } draw(); hud(); setTimeout(update, 800); setTimeout(wishes, 1500) }
 document.addEventListener('visibilitychange', () => { if (P && !document.hidden) wake(); if (document.hidden) hid = Date.now(); else if (V.isPin() && S && !P && hid && Date.now() - hid > 5 * 60e3) lock() }); let hid = 0;
 
 // ---------- wydruk ----------
@@ -318,7 +324,7 @@ async function begin(o) {
   if (!stage) try { stage = new Stage($('#cv')); stage.onsize = () => { resInfo(); cover() } } catch (e) { console.error(e) } // bez WebGL aplikacja działa dalej, tylko bez 3D
   apply(); show('squat'); draw(); window.kal = { get stage() { return stage } };
   if (S.acc.until <= Date.now()) S.acc.token = ''; // zapamiętanie wygasa po 30 dniach, także offline
-  if (enforced) S.acc.token && plan0 ? (sync(), setTimeout(wishes, 1500)) : gate();
+  if (enforced) S.acc.token && plan0 ? Promise.race([sync(), new Promise(r => setTimeout(r, 2500))]).then(() => { intro(); setTimeout(wishes, 1500) }) : pend() ? code(S.pend.id, S.pend.email, 'reg') : gate(); // najpierw świeży stan konta, żeby po wpłacie film się nie włączył
 }
 setLang('auto');
 if (window.claude?.use) claude.use('downloads').then(d => { web = d; if (S) draw(true) });
@@ -326,7 +332,7 @@ if (window.claude?.use) claude.use('downloads').then(d => { web = d; if (S) draw
 let reg = null, asking = false; const swMsg = m => new Promise(r => { const w = reg?.active; if (!w) return r(false); const c = new MessageChannel(); c.port1.onmessage = e => r(e.data); w.postMessage(m, [c.port2]); setTimeout(() => r(false), 4000) });
 const later = v => { try { return v ? localStorage.setItem('kal-later', v) : +localStorage.getItem('kal-later') || 0 } catch { return 0 } };
 async function update(manual) {
-  if (N) return N.checkUpdate?.(!!manual); if (!reg || asking || P || fm || $('#dlg').open || !$('#lock').hidden) return; asking = true;
+  if (fm) return; if (N) return N.checkUpdate?.(!!manual); if (!reg || asking || P || fm || $('#dlg').open || !$('#lock').hidden) return; asking = true;
   try {
     if (manual) { await reg.update().catch(() => 0); for (let i = 0; i < 40 && (reg.installing || reg.waiting); i++) await new Promise(r => setTimeout(r, 250)) }
     const nw = await swMsg('ASK'); if (!nw) { if (manual) await tell(t('updc'), t('updno')); return } if (!manual && Date.now() < later() || P || $('#dlg').open) return;
